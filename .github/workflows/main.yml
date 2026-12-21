@@ -99,7 +99,8 @@ jobs:
       NODE_ENV: test
       MONGO_URI: mongodb://127.0.0.1:27017/edgistify
       CI: "true"
-      BASE_URL: http://localhost:5173
+      PORT: 5000
+      BASE_URL: http://127.0.0.1:5173
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
