@@ -137,7 +137,7 @@ export const getCartItems = async (): Promise<AxiosResponse<CartItem[]>> => {
 export const deleteCartItem = async (
   itemId: string
 ): Promise<AxiosResponse<{ message?: string }>> => {
-  return await api.delete<{ message?: string }>(`/cart/${itemId}`);
+  return await api.delete<{ message?: string }>(`/cart/remove/${itemId}`);
 };
 
 export const createOrder = async (
