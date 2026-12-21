@@ -1,7 +1,14 @@
 import { useState, FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import axios from "axios";
 import api from "../api/api";
+
+type LoginResponse = {
+  token: string;
+  userId: string;
+  userName?: string;
+};
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -15,7 +22,7 @@ const Login = () => {
     setIsLoading(true);
 
     try {
-      const { data } = await api.post("/users/login", { email, password });
+      const { data } = await api.post<LoginResponse>("/users/login", { email, password });
 
       localStorage.setItem("token", data.token);
       localStorage.setItem("userId", data.userId);
@@ -23,8 +30,11 @@ const Login = () => {
 
       toast.success("Login successful");
       navigate("/products");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? "Login failed");
+    } catch (err: unknown) {
+      const msg = axios.isAxiosError(err)
+        ? err.response?.data?.message
+        : undefined;
+      toast.error(typeof msg === "string" ? msg : "Login failed");
     } finally {
       setIsLoading(false);
     }
