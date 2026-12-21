@@ -18,6 +18,10 @@ export type CartItem = {
   images: string[];
   size: string;
   quantity: number;
+  /** Совместимость со старыми компонентами, где картинки лежат по отдельности */
+  img1?: string;
+  img2?: string;
+  img3?: string;
 };
 
 export type NewCartItem = {
@@ -47,20 +51,27 @@ export type AuthResponse = {
 };
 
 export type OrderProduct = {
-  img1: string;
-  title: string;
   productId: string;
-  quantity: number;
+  title: string;
   price: number;
+  quantity: number;
+  size?: string;
+  images?: string[];
+};
+
+export type ShippingAddress = {
+  fullName: string;
+  address: string;
+  city: string;
+  postalCode?: string;
+  phone?: string;
 };
 
 export type OrderPayload = {
-  userId: string | null;
+  userId?: string | null;
   products: OrderProduct[];
   totalPrice: number;
-  shippingAddress: string;
-  paymentStatus: string;
-  orderStatus: string;
+  shippingAddress: ShippingAddress;
 };
 
 export type OrderResponse = {
@@ -83,13 +94,13 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (res: AxiosResponse) => res,
-  (err: AxiosError) => {
-    const status = err.response?.status;
-    if (status === 401) {
-      console.warn("[401]", err.config?.method?.toUpperCase(), err.config?.url);
+  (response) => response,
+  (error: AxiosError) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("userId");
     }
-    return Promise.reject(err);
+    return Promise.reject(error);
   }
 );
 
@@ -126,7 +137,7 @@ export const getCartItems = async (): Promise<AxiosResponse<CartItem[]>> => {
 export const deleteCartItem = async (
   itemId: string
 ): Promise<AxiosResponse<{ message?: string }>> => {
-  return await api.delete<{ message?: string }>(`/cart/remove/${itemId}`);
+  return await api.delete<{ message?: string }>(`/cart/${itemId}`);
 };
 
 export const createOrder = async (
