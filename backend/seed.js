@@ -2,6 +2,7 @@
  * Идемпотентный сидинг товаров.
  * Запуск: npm run seed
  */
+
 require("dotenv").config();
 const mongoose = require("mongoose");
 const ProductModel = require("./models/ProductModel");
@@ -22,20 +23,36 @@ const products = [
 ];
 
 async function seed() {
+  const mongoUri = process.env.MONGO_URI;
+  if (!mongoUri) {
+    console.error("Seed failed: в окружении не задан MONGO_URI");
+    process.exitCode = 1;
+    return;
+  }
+
   try {
-    await mongoose.connect(process.env.MONGO_URI);
+    await mongoose.connect(mongoUri);
     console.log("Connected to MongoDB");
 
     let created = 0;
+    let skipped = 0;
     for (const product of products) {
       const exists = await ProductModel.findOne({ title: product.title });
-      if (exists) continue;
+      if (exists) {
+        skipped++;
+        continue;
+      }
       await ProductModel.create(product);
       created++;
     }
 
     const total = await ProductModel.countDocuments();
-    console.log(`Seeded ${created} new products. Total in DB: ${total}`);
+    console.log(`Seeded ${created} new products, skipped ${skipped}. Total in DB: ${total}`);
+
+    if (total === 0) {
+      console.error("Seed produced no products — проверьте схему ProductModel и MONGO_URI");
+      process.exitCode = 1;
+    }
   } catch (error) {
     console.error("Seed failed:", error);
     process.exitCode = 1;
