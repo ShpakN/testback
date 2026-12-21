@@ -5,7 +5,7 @@ dotenv.config();
 
 const isCI = !!process.env.CI;
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:5173';
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:5173';
 const isRemote = !BASE_URL.includes('localhost') && !BASE_URL.includes('127.0.0.1');
 
 export default defineConfig({
@@ -42,7 +42,7 @@ export default defineConfig({
           // start:ci выполняет seed и стартует backend на порту 5000
           command: 'npm run start:ci',
           cwd: '../backend',
-          url: 'http://localhost:5000/api/products',
+          url: 'http://127.0.0.1:5000/api/products',
           // В CI всегда стартуем чистый сервер с seed, локально можно переиспользовать
           reuseExistingServer: !isCI,
           timeout: 120_000,
@@ -50,9 +50,9 @@ export default defineConfig({
           stderr: 'pipe',
         },
         {
-          command: 'npm run dev -- --port 5173',
+          command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
           cwd: '../frontend',
-          url: 'http://localhost:5173/',
+          url: 'http://127.0.0.1:5173/',
           reuseExistingServer: !isCI,
           timeout: 120_000,
           stdout: 'pipe',
