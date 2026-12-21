@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import axios from "axios";
 import api from "../api/api";
 
 type Product = {
@@ -29,14 +30,18 @@ const ProductDetails = () => {
     const load = async () => {
       setIsLoading(true);
       try {
-        const { data } = await api.get(`/products/${id}`);
+        const { data } = await api.get<Product>(`/products/${id}`);
         if (!cancelled) {
           setProduct(data);
           setSelectedSize(data?.sizes?.[0] ?? "");
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!cancelled) {
-          toast.error(err?.response?.data?.message ?? "Product not found");
+          const msg =
+            axios.isAxiosError(err) && typeof err.response?.data?.message === "string"
+              ? err.response.data.message
+              : "Product not found";
+          toast.error(msg);
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -76,11 +81,14 @@ const ProductDetails = () => {
       };
       console.log("cart/add payload:", payload);
 
-      const { data } = await api.post("/cart/add", payload);
+      const { data } = await api.post<{ message?: string }>("/cart/add", payload);
       toast.success(data?.message ?? "Added to cart Sucsessfully");
-    } catch (err: any) {
-      const status = err?.response?.status;
-      const msg = err?.response?.data?.message ?? "Failed to add to cart";
+    } catch (err: unknown) {
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      const msg =
+        axios.isAxiosError(err) && typeof err.response?.data?.message === "string"
+          ? err.response.data.message
+          : "Failed to add to cart";
       console.error("add to cart failed:", status, msg);
       toast.error(msg);
       if (status === 401) navigate("/login");
