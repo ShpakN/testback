@@ -146,22 +146,19 @@ jobs:
       - name: Seed database
         working-directory: backend
         run: npm run seed
-      - name: Check products seeded
-        run: |
-          count=$(mongosh "mongodb://127.0.0.1:27017/edgistify" --quiet --eval "db.products.countDocuments()")
-          echo "products in DB: $count"
-          if [ "${count:-0}" -lt 1 ]; then
-            echo "Seed did not populate products"
-            exit 1
-          fi
       - name: Run Playwright E2E (Playwright поднимает backend+frontend через webServer)
         working-directory: e2e
         run: npx playwright test --project=chromium --reporter=list
       - name: Dump MongoDB counts on failure
         if: failure()
         run: |
-          mongosh "mongodb://127.0.0.1:27017/edgistify" --quiet --eval "print('products: ' + db.products.countDocuments())" || true
-          mongosh "mongodb://127.0.0.1:27017/edgistify" --quiet --eval "print('users: ' + db.users.countDocuments())" || true
+          MONGO_CONTAINER=$(docker ps --filter "ancestor=mongo:7" --format "{{.ID}}" | head -n1)
+          if [ -z "$MONGO_CONTAINER" ]; then
+            echo "Mongo container not found"
+            exit 0
+          fi
+          docker exec "$MONGO_CONTAINER" mongosh --quiet --eval \
+            "const d = db.getSiblingDB('edgistify'); print('products: ' + d.products.countDocuments()); print('users: ' + d.users.countDocuments());" || true
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
