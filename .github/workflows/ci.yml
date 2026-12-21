@@ -10,10 +10,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unit:
     name: Lint + Unit + Coverage ≥ 80%
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -22,6 +27,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Install frontend deps
         run: npm ci
       - name: Lint frontend (ESLint)
@@ -39,6 +46,7 @@ jobs:
   security:
     name: Security Audit (critical)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [unit]
     steps:
       - uses: actions/checkout@v4
@@ -65,16 +73,27 @@ jobs:
   integration:
     name: Integration Tests (REST API + Mongo)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [unit]
+    services:
+      mongodb:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       JWT_SECRET: ci-test-secret
       JWT_KEY: ci-test-secret
       NODE_ENV: test
+      MONGO_URI: mongodb://127.0.0.1:27017/edgistify_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
       - name: Install backend deps
         working-directory: backend
         run: npm ci
@@ -85,6 +104,7 @@ jobs:
   e2e:
     name: Playwright E2E (Chromium)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [unit]
     services:
       mongodb:
@@ -106,6 +126,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+            e2e/package-lock.json
       - name: Install frontend deps
         working-directory: frontend
         run: npm ci
@@ -118,14 +143,25 @@ jobs:
       - name: Install Playwright browsers
         working-directory: e2e
         run: npx playwright install --with-deps chromium
+      - name: Seed database
+        working-directory: backend
+        run: npm run seed
+      - name: Check products seeded
+        run: |
+          count=$(mongosh "mongodb://127.0.0.1:27017/edgistify" --quiet --eval "db.products.countDocuments()")
+          echo "products in DB: $count"
+          if [ "${count:-0}" -lt 1 ]; then
+            echo "Seed did not populate products"
+            exit 1
+          fi
       - name: Run Playwright E2E (Playwright поднимает backend+frontend через webServer)
         working-directory: e2e
         run: npx playwright test --project=chromium --reporter=list
       - name: Dump MongoDB counts on failure
         if: failure()
         run: |
-          mongosh "mongodb://127.0.0.1:27017/edgistify" --eval "db.products.countDocuments()" || true
-          mongosh "mongodb://127.0.0.1:27017/edgistify" --eval "db.users.countDocuments()" || true
+          mongosh "mongodb://127.0.0.1:27017/edgistify" --quiet --eval "print('products: ' + db.products.countDocuments())" || true
+          mongosh "mongodb://127.0.0.1:27017/edgistify" --quiet --eval "print('users: ' + db.users.countDocuments())" || true
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
@@ -144,12 +180,15 @@ jobs:
   build:
     name: Build (production)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [unit, security, integration, e2e]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Install frontend deps
         working-directory: frontend
         run: npm ci
