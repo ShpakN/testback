@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { getProducts, addToCart } from "../api/api";
 import { toast } from "react-toastify";
 import { FiShoppingCart } from "react-icons/fi";
+import axios from "axios";
 
 interface Product {
   _id: string;
@@ -24,7 +25,7 @@ const Products = () => {
     const fetchProducts = async () => {
       try {
         const response = await getProducts();
-        setProducts(response.data);
+        setProducts(response.data as Product[]);
       } catch {
         toast.error("Failed to fetch products");
       } finally {
@@ -64,11 +65,15 @@ const Products = () => {
     console.log("cart/add payload:", payload);
 
     try {
-      const res = await addToCart(payload);
-      toast.success(res.data?.message ?? "Added to cart Sucsessfully");
-    } catch (err: any) {
-      const status = err?.response?.status;
-      const msg = err?.response?.data?.message ?? "Error adding to cart";
+      const res = await addToCart(payload as never);
+      const message = (res.data as { message?: string } | undefined)?.message;
+      toast.success(message ?? "Added to cart Sucsessfully");
+    } catch (err: unknown) {
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      const msg =
+        axios.isAxiosError(err) && typeof err.response?.data?.message === "string"
+          ? err.response.data.message
+          : "Error adding to cart";
       console.error("cart/add failed:", status, msg);
       toast.error(msg);
       if (status === 401) navigate("/login");
